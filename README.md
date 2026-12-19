@@ -45,3 +45,27 @@ GitHub Actions 会自动执行单元测试并构建 Debug / Release APK（`.gith
 - 本项目代码：[MIT](LICENSE)
 - 第三方组件（COUI、PdfBox-Android、Compose/AndroidX 等，均为 Apache-2.0）：见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 `licenses/Apache-2.0.txt`
 - 签名：GitHub Actions 通过仓库 Secrets（`SIGNING_KEYSTORE_BASE64`、`SIGNING_STORE_PASSWORD`、`SIGNING_KEY_ALIAS`、`SIGNING_KEY_PASSWORD`）注入同一份签名证书，Debug 与 Release 共用该签名。
+
+## 同步到 Gitee（本地脚本）
+
+Gitee 镜像不再由 GitHub Actions 上传（GitHub Runner 到 Gitee 上传大文件很慢），改为本地/任意机器运行脚本：
+
+```bash
+# 首次配置（一次即可）
+mkdir -p ~/.config
+cat > ~/.config/invoice-print-mirror.env <<'CONF'
+GITEE_TOKEN=你的Gitee私人令牌
+GITEE_REPO=frozen520/invoice-print
+CONF
+chmod 600 ~/.config/invoice-print-mirror.env
+
+# 每次 GitHub 构建完成后执行
+bash scripts/mirror-gitee.sh
+```
+
+脚本行为：
+
+1. 从 GitHub 读取最新的签名 `update.json`（优先 GitHub API，避免 raw 缓存）和 `latest-build` 的 APK；
+2. 校验 APK 的 SHA-256 与清单一致（不一致会自动等待重试，兼容 CDN 延迟）；
+3. 通过 Gitee OpenAPI 上传到 `dist` 分支：先传 APK，最后传 `update.json`；内容相同会自动跳过（可重复执行）；
+4. 也可用 `APK_FILE=... UPDATE_JSON_FILE=...` 指定本地文件，`--help` 查看全部环境变量。
