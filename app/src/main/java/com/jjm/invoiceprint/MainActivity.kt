@@ -4,9 +4,15 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.jjm.invoiceprint.data.InvoiceRepository
+import com.jjm.invoiceprint.ui.AboutScreen
 import com.jjm.invoiceprint.ui.InvoicePrintTheme
 import com.jjm.invoiceprint.ui.MainScreen
 
@@ -21,7 +27,13 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             InvoicePrintTheme {
-                MainScreen(repository = repository)
+                var showAbout by rememberSaveable { mutableStateOf(false) }
+                BackHandler(enabled = showAbout) { showAbout = false }
+                if (showAbout) {
+                    AboutScreen(onBack = { showAbout = false })
+                } else {
+                    MainScreen(repository = repository, onOpenAbout = { showAbout = true })
+                }
             }
         }
     }

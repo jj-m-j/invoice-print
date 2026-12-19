@@ -59,6 +59,7 @@ import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Add
 import io.github.suqi8.coui.kmp.icon.extended.Delete
 import io.github.suqi8.coui.kmp.icon.extended.File
+import io.github.suqi8.coui.kmp.icon.extended.Info
 import io.github.suqi8.coui.kmp.icon.extended.Notes
 import io.github.suqi8.coui.kmp.icon.extended.SelectAll
 import io.github.suqi8.coui.kmp.icon.extended.Sort
@@ -83,7 +84,7 @@ private sealed interface ErrorState {
 
 @OptIn(ExperimentalScrollBarApi::class)
 @Composable
-fun MainScreen(repository: InvoiceRepository, modifier: Modifier = Modifier) {
+fun MainScreen(repository: InvoiceRepository, onOpenAbout: () -> Unit, modifier: Modifier = Modifier) {
     val invoices by repository.invoices.collectAsState()
     val selectedIds by repository.selectedIds.collectAsState()
     val importProgress by repository.importProgress.collectAsState()
@@ -190,6 +191,13 @@ fun MainScreen(repository: InvoiceRepository, modifier: Modifier = Modifier) {
         wide = isWideWindow(),
         snackbarHostState = snackbarHostState,
         actions = {
+            IconButton(onClick = onOpenAbout) {
+                Icon(
+                    imageVector = COUIIcons.Info,
+                    contentDescription = stringResource(R.string.about_title),
+                    tint = COUITheme.colorScheme.labelPrimary,
+                )
+            }
             IconButton(onClick = startImport) {
                 Icon(
                     imageVector = COUIIcons.Add,
