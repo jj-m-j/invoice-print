@@ -80,6 +80,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         stringResource(R.string.update_channel_auto),
         stringResource(R.string.update_channel_github),
         stringResource(R.string.update_channel_jsdelivr),
+        stringResource(R.string.update_channel_gitee),
         stringResource(R.string.update_channel_custom),
     )
 

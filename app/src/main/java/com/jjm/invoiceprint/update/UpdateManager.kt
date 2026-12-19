@@ -20,6 +20,7 @@ enum class UpdateChannel(val id: String) {
     AUTO("auto"),
     GITHUB("github"),
     JSDELIVR("jsdelivr"),
+    GITEE("gitee"),
     CUSTOM("custom"),
     ;
 
@@ -46,11 +47,12 @@ sealed interface UpdateCheckResult {
  * Checks for a newer APK published on GitHub Releases.
  *
  * update.json is signed (ECDSA P-256) and verified with the public key embedded below, and the
- * downloaded APK is checked against the signed SHA-256. Mirrors (jsDelivr CDN, a custom GitHub
- * proxy prefix) therefore cannot tamper with the update even if they are untrusted.
+ * downloaded APK is checked against the signed SHA-256. Mirrors (Gitee, jsDelivr CDN, a custom
+ * GitHub proxy prefix) therefore cannot tamper with the update even if they are untrusted.
  */
 object UpdateManager {
     private const val REPO = "jj-m-j/invoice-print"
+    private const val GITEE_REPO = "frozen520/invoice-print"
     private const val USER_AGENT = "InvoicePrint-Android"
     const val RELEASE_PAGE_URL = "https://github.com/$REPO/releases/tag/latest-build"
     const val DEFAULT_CUSTOM_PREFIX = "https://your-proxy.example.com/"
@@ -61,10 +63,18 @@ object UpdateManager {
 
     private const val GITHUB_RAW_MANIFEST = "https://raw.githubusercontent.com/$REPO/main/update.json"
 
+    private val giteeManifestUrls = listOf(
+        "https://gitee.com/$GITEE_REPO/raw/dist/update.json",
+    )
+
     private val jsdelivrManifestUrls = listOf(
         "https://cdn.jsdelivr.net/gh/$REPO@main/update.json",
         "https://fastly.jsdelivr.net/gh/$REPO@main/update.json",
         "https://gcore.jsdelivr.net/gh/$REPO@main/update.json",
+    )
+
+    private val giteeApkUrls = listOf(
+        "https://gitee.com/$GITEE_REPO/raw/dist/invoice-print-release.apk",
     )
 
     private val jsdelivrApkUrls = listOf(
@@ -78,9 +88,11 @@ object UpdateManager {
         return when (channel) {
             UpdateChannel.GITHUB -> listOf(GITHUB_RAW_MANIFEST)
             UpdateChannel.JSDELIVR -> jsdelivrManifestUrls
+            UpdateChannel.GITEE -> giteeManifestUrls
             UpdateChannel.CUSTOM -> if (prefix.isBlank()) listOf(GITHUB_RAW_MANIFEST) else listOf(prefix + GITHUB_RAW_MANIFEST)
             UpdateChannel.AUTO -> buildList {
                 add(GITHUB_RAW_MANIFEST)
+                addAll(giteeManifestUrls)
                 addAll(jsdelivrManifestUrls)
                 if (prefix.isNotBlank()) add(prefix + GITHUB_RAW_MANIFEST)
             }
@@ -93,11 +105,13 @@ object UpdateManager {
         return when (channel) {
             UpdateChannel.GITHUB -> listOfNotNull(github)
             UpdateChannel.JSDELIVR -> jsdelivrApkUrls + listOfNotNull(github)
+            UpdateChannel.GITEE -> giteeApkUrls + listOfNotNull(github)
             UpdateChannel.CUSTOM -> buildList {
                 if (prefix.isNotBlank() && github != null) add(prefix + github)
                 if (github != null) add(github)
             }
             UpdateChannel.AUTO -> buildList {
+                addAll(giteeApkUrls)
                 addAll(jsdelivrApkUrls)
                 if (prefix.isNotBlank() && github != null) add(prefix + github)
                 if (github != null) add(github)

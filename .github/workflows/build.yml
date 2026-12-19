@@ -112,3 +112,25 @@ jobs:
           git add invoice-print-release.apk
           git commit -q -m "APK v${VERSION_NAME} (${VERSION_CODE})"
           git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" apk
+
+      - name: Mirror to Gitee
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_REPO: ${{ secrets.GITEE_REPO }}
+        run: |
+          if [ -z "$GITEE_TOKEN" ] || [ -z "$GITEE_REPO" ]; then
+            echo "Gitee secrets not configured, skipping."
+            exit 0
+          fi
+          set -e
+          rm -rf /tmp/gitee-mirror && mkdir -p /tmp/gitee-mirror && cd /tmp/gitee-mirror
+          git init -q -b dist
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp "$GITHUB_WORKSPACE/update.json" update.json
+          cp "$GITHUB_WORKSPACE/app/build/outputs/apk/release/app-release.apk" invoice-print-release.apk
+          git add update.json invoice-print-release.apk
+          git commit -q -m "Mirror update manifest and APK"
+          USER="${GITEE_REPO%%/*}"
+          git push -f "https://${USER}:${GITEE_TOKEN}@gitee.com/${GITEE_REPO}.git" dist

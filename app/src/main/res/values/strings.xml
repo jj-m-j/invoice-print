@@ -70,9 +70,10 @@
     <string name="update_install_failed">Could not open the system installer</string>
     <string name="update_channel_title">Update channel</string>
     <string name="update_channel_summary">Choose where to fetch updates from</string>
-    <string name="update_channel_auto">Auto (GitHub → jsDelivr)</string>
+    <string name="update_channel_auto">Auto (GitHub → Gitee → jsDelivr)</string>
     <string name="update_channel_github">GitHub</string>
     <string name="update_channel_jsdelivr">jsDelivr CDN</string>
+    <string name="update_channel_gitee">Gitee</string>
     <string name="update_channel_custom">Custom mirror</string>
     <string name="update_custom_mirror_title">Custom mirror prefix</string>
     <string name="update_custom_mirror_summary">Prefix added before GitHub URLs, e.g. https://your-proxy.example.com/</string>

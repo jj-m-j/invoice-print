@@ -70,9 +70,10 @@
     <string name="update_install_failed">无法打开系统安装程序</string>
     <string name="update_channel_title">更新渠道</string>
     <string name="update_channel_summary">选择从哪个来源检查和下载更新</string>
-    <string name="update_channel_auto">自动（GitHub → jsDelivr）</string>
+    <string name="update_channel_auto">自动（GitHub → Gitee → jsDelivr）</string>
     <string name="update_channel_github">GitHub</string>
     <string name="update_channel_jsdelivr">jsDelivr CDN</string>
+    <string name="update_channel_gitee">Gitee</string>
     <string name="update_channel_custom">自定义镜像</string>
     <string name="update_custom_mirror_title">自定义镜像前缀</string>
     <string name="update_custom_mirror_summary">拼接在 GitHub 地址前的代理前缀，例如 https://your-proxy.example.com/</string>
