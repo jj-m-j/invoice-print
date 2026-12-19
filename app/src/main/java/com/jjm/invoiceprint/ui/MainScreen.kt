@@ -47,6 +47,7 @@ import io.github.suqi8.coui.kmp.basic.ButtonDefaults
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.basic.EmptyState
+import io.github.suqi8.coui.kmp.basic.FloatingNavigationBarScrim
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.SnackbarHostState
@@ -330,6 +331,13 @@ fun MainScreen(repository: InvoiceRepository, modifier: Modifier = Modifier) {
                 }
             }
 
+            if (invoices.isNotEmpty()) {
+                FloatingNavigationBarScrim(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    color = COUITheme.colorScheme.backgroundWithCard,
+                )
+            }
+
             OverlayLoadingDialog(
                 show = importProgress != null,
                 title = stringResource(R.string.importing_title),
@@ -414,7 +422,6 @@ private fun PrintBottomBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(COUITheme.colorScheme.backgroundWithCard)
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
