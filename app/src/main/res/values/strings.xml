@@ -44,4 +44,7 @@
     <string name="export_success">PDF saved</string>
     <string name="export_file_name">invoices_A4_%1$d.pdf</string>
     <string name="print_job_name">Invoice print</string>
+    <string name="sort_newest_first">Sort: newest imported first</string>
+    <string name="sort_oldest_first">Sort: oldest imported first</string>
+    <string name="sort_summary">By import date</string>
 </resources>

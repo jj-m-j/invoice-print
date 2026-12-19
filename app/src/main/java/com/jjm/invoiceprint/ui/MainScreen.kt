@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,9 +58,10 @@ import io.github.suqi8.coui.kmp.basic.rememberScrollBarAdapter
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Add
 import io.github.suqi8.coui.kmp.icon.extended.Delete
-import io.github.suqi8.coui.kmp.icon.extended.Import
+import io.github.suqi8.coui.kmp.icon.extended.File
 import io.github.suqi8.coui.kmp.icon.extended.Notes
 import io.github.suqi8.coui.kmp.icon.extended.SelectAll
+import io.github.suqi8.coui.kmp.icon.extended.Sort
 import io.github.suqi8.coui.kmp.interfaces.ExperimentalScrollBarApi
 import io.github.suqi8.coui.kmp.layout.DialogButtonBar
 import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
@@ -70,7 +72,7 @@ import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.rememberCOUIFlingBehavior
 import kotlinx.coroutines.launch
-import java.io.File
+import java.io.File as JavaFile
 
 private const val THUMB_WIDTH_PX = 180
 
@@ -93,8 +95,12 @@ fun MainScreen(repository: InvoiceRepository, modifier: Modifier = Modifier) {
     var generating by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var errorState by remember { mutableStateOf<ErrorState?>(null) }
+    var newestFirst by rememberSaveable { mutableStateOf(true) }
 
-    val selectedInvoices = remember(invoices, selectedIds) { invoices.filter { it.id in selectedIds } }
+    val sortedInvoices = remember(invoices, newestFirst) {
+        if (newestFirst) invoices.sortedByDescending { it.importedAt } else invoices.sortedBy { it.importedAt }
+    }
+    val selectedInvoices = remember(sortedInvoices, selectedIds) { sortedInvoices.filter { it.id in selectedIds } }
     val totalSlots = remember(invoices) { invoices.sumOf { it.pageCount } }
     val selectedSlots = remember(selectedInvoices) { selectedInvoices.sumOf { it.pageCount } }
     val a4Pages = PdfLayout.pageCount(selectedSlots)
@@ -136,7 +142,7 @@ fun MainScreen(repository: InvoiceRepository, modifier: Modifier = Modifier) {
             val targets = selectedInvoices
             generating = true
             scope.launch {
-                val outFile = File(context.cacheDir, "print/invoice_a4_export.pdf").apply { parentFile?.mkdirs() }
+                val outFile = JavaFile(context.cacheDir, "print/invoice_a4_export.pdf").apply { parentFile?.mkdirs() }
                 val built = repository.buildA4Pdf(targets, outFile)
                 built.onFailure { errorState = ErrorState.ExportFailed(it.message ?: it.javaClass.simpleName) }
                 if (built.isSuccess) {
@@ -160,7 +166,7 @@ fun MainScreen(repository: InvoiceRepository, modifier: Modifier = Modifier) {
             val targets = selectedInvoices
             generating = true
             scope.launch {
-                val outFile = File(context.cacheDir, "print/invoice_a4.pdf").apply { parentFile?.mkdirs() }
+                val outFile = JavaFile(context.cacheDir, "print/invoice_a4.pdf").apply { parentFile?.mkdirs() }
                 val built = repository.buildA4Pdf(targets, outFile)
                 generating = false
                 built.onSuccess { pages ->
@@ -213,7 +219,7 @@ fun MainScreen(repository: InvoiceRepository, modifier: Modifier = Modifier) {
                     onActionClick = startImport,
                     illustration = {
                         Icon(
-                            imageVector = COUIIcons.Import,
+                            imageVector = COUIIcons.File,
                             contentDescription = null,
                             tint = COUITheme.colorScheme.primary,
                             modifier = Modifier.size(72.dp),
@@ -248,6 +254,23 @@ fun MainScreen(repository: InvoiceRepository, modifier: Modifier = Modifier) {
                                                     modifier = Modifier.size(24.dp),
                                                 )
                                             },
+                                        )
+                                    }
+                                    item {
+                                        BasicComponent(
+                                            title = stringResource(
+                                                if (newestFirst) R.string.sort_newest_first else R.string.sort_oldest_first,
+                                            ),
+                                            summary = stringResource(R.string.sort_summary),
+                                            startAction = {
+                                                Icon(
+                                                    imageVector = COUIIcons.Sort,
+                                                    contentDescription = null,
+                                                    tint = COUITheme.colorScheme.primary,
+                                                    modifier = Modifier.size(24.dp),
+                                                )
+                                            },
+                                            onClick = { newestFirst = !newestFirst },
                                         )
                                     }
                                     item {
@@ -308,7 +331,7 @@ fun MainScreen(repository: InvoiceRepository, modifier: Modifier = Modifier) {
                         item(key = "invoice_card") {
                             Card(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
                                 CardListGroup {
-                                    invoices.forEach { invoice ->
+                                    sortedInvoices.forEach { invoice ->
                                         item(key = invoice.id) {
                                             InvoiceRow(
                                                 invoice = invoice,
@@ -398,7 +421,7 @@ fun MainScreen(repository: InvoiceRepository, modifier: Modifier = Modifier) {
                             recommended = true,
                             onClick = {
                                 errorState = null
-                                PrintHelper.openPdf(context, File(error.pdfPath))
+                                PrintHelper.openPdf(context, JavaFile(error.pdfPath))
                             },
                         )
                     } else {

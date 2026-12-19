@@ -44,4 +44,7 @@
     <string name="export_success">PDF 已保存</string>
     <string name="export_file_name">发票_A4排版_%1$d页.pdf</string>
     <string name="print_job_name">发票打印</string>
+    <string name="sort_newest_first">排序：最新导入在前</string>
+    <string name="sort_oldest_first">排序：最早导入在前</string>
+    <string name="sort_summary">按导入日期</string>
 </resources>
