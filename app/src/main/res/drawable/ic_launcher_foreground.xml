@@ -2,14 +2,35 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M36,24 H72 A4,4 0 0 1 76,28 V74 L70.5,69 L65,74 L59.5,69 L54,74 L48.5,69 L43,74 L37.5,69 L32,74 V28 A4,4 0 0 1 36,24 Z" />
-    <path
-        android:strokeColor="#1B6EF3"
-        android:strokeWidth="3"
-        android:strokeLineCap="round"
-        android:pathData="M42,38 H66 M42,46 H66 M42,54 H58" />
+    android:viewportWidth="1536"
+    android:viewportHeight="1536">
+    <!-- The central 72dp is the original 1024 x 1024 artwork. -->
+    <group android:translateX="256" android:translateY="256">
+        <path
+            android:name="input_sheet"
+            android:fillColor="#FFFFFF"
+            android:pathData="M305,300 V231 C305,190 321,174 362,174 H662 C703,174 719,190 719,231 V300 Z" />
+        <path
+            android:name="printer"
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M255,343 H769 C839,343 868,372 868,442 V587
+                C868,644 849,673 805,682 C774,689 762,675 762,646 V563
+                C762,519 744,501 700,501 H324 C280,501 262,519 262,563 V646
+                C262,675 250,689 219,682 C175,673 156,644 156,587 V442
+                C156,372 185,343 255,343 Z
+                M739,427 A26,26 0,1 0,791 427 A26,26 0,1 0,739 427 Z" />
+        <path
+            android:name="invoice"
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M328,544 H696 C712,544 719,551 719,567 V796
+                Q719,808 708,819 L683.25,840.46 Q667.25,854.54 651.25,840.46
+                L631.5,823.08 Q615.5,809 599.5,823.08 L579.75,840.46 Q563.75,854.54 547.75,840.46
+                L528,823.08 Q512,809 496,823.08 L476.25,840.46 Q460.25,854.54 444.25,840.46
+                L424.5,823.08 Q408.5,809 392.5,823.08 L372.75,840.46 Q356.75,854.54 340.75,840.46
+                L316,819 Q305,808 305,796 V567 C305,551 312,544 328,544 Z
+                M390.5,613 H633.5 A20.5,20.5 0,0 1,633.5 654 H390.5 A20.5,20.5 0,0 1,390.5 613 Z
+                M390.5,696 H528.5 A20.5,20.5 0,0 1,528.5 737 H390.5 A20.5,20.5 0,0 1,390.5 696 Z" />
+    </group>
 </vector>

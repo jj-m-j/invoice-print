@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,9 +19,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -192,17 +189,11 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         appName = stringResource(R.string.app_name),
                         appVersion = stringResource(R.string.about_version, versionName),
                         icon = {
-                            // Launcher icon brand colour (same as ic_launcher_background), not a UI colour.
-                            Box(
-                                modifier = Modifier.fillMaxSize().background(Color(0xFF1B6EF3)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Image(
-                                    painter = painterResource(R.drawable.ic_launcher_foreground),
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
+                            Image(
+                                painter = painterResource(R.drawable.ic_launcher_logo),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         },
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
