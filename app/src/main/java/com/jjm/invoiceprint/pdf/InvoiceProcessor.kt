@@ -48,7 +48,6 @@ object InvoiceMetaParser {
     private val buyerRegex = Regex("""(?:购\s*买\s*方\s*名\s*称|购\s*买\s*方)\s*[:：]?\s*([^\s]{2,40})""")
     private val sellerRegex = Regex("""销\s*货\s*单\s*位\s*名\s*称\s*[:：]?\s*([^\s]{2,40})""")
     private val digitsRegex = Regex("""^\d{8,24}$""")
-    private val bracketedTypeRegex = Regex("""[（(]([^（()）]*发票[^（()）]*)[）)]""")
     private val bannedNameWords = listOf(
         "统一社会信用", "识别号", "纳税人", "名称", "电话", "地址", "开户", "账号",
         "发票", "数电票", "电子票", "税号", "代码",
@@ -115,9 +114,12 @@ object InvoiceMetaParser {
 
     private fun parseDocumentType(part: String): String? {
         if (!part.contains("发票")) return null
-        val bracketed = bracketedTypeRegex.find(part)?.groupValues?.get(1)
-        if (bracketed != null) return bracketed.trim()
-        val cleaned = part.replace("数电票", "").replace("电子发票", "").trim(' ', '（', '）', '(', ')')
+        var cleaned = part.trim().removePrefix("数电票").trim()
+        if ((cleaned.startsWith("（") && cleaned.endsWith("）")) ||
+            (cleaned.startsWith("(") && cleaned.endsWith(")"))
+        ) {
+            cleaned = cleaned.substring(1, cleaned.length - 1).trim()
+        }
         return cleaned.ifBlank { null }
     }
 
