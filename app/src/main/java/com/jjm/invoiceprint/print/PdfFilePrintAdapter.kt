@@ -40,7 +40,6 @@ class PdfFilePrintAdapter(
         destination: ParcelFileDescriptor?,
         cancellationSignal: CancellationSignal?,
         callback: WriteResultCallback?,
-        extras: Bundle?,
     ) {
         if (destination == null) {
             callback?.onWriteFailed("No output destination")
