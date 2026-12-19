@@ -63,9 +63,18 @@
     <string name="update_downloading_title">Downloading update</string>
     <string name="update_downloading_progress">Downloading… %1$d%%</string>
     <string name="update_failed_title">Update check failed</string>
-    <string name="update_failed_summary">Could not reach the update service. Check your network or open the release page.</string>
+    <string name="update_failed_summary">Could not reach the update service. Check your network, switch the update channel, or open the release page.</string>
     <string name="update_download_failed_title">Download failed</string>
-    <string name="update_download_failed_summary">Could not download the APK. Try again or open the release page.</string>
+    <string name="update_download_failed_summary">Could not download the APK. Switch the update channel, try again, or open the release page.</string>
     <string name="update_open_release">Open release page</string>
     <string name="update_install_failed">Could not open the system installer</string>
+    <string name="update_channel_title">Update channel</string>
+    <string name="update_channel_summary">Choose where to fetch updates from</string>
+    <string name="update_channel_auto">Auto (GitHub → jsDelivr)</string>
+    <string name="update_channel_github">GitHub</string>
+    <string name="update_channel_jsdelivr">jsDelivr CDN</string>
+    <string name="update_channel_custom">Custom mirror</string>
+    <string name="update_custom_mirror_title">Custom mirror prefix</string>
+    <string name="update_custom_mirror_summary">Prefix added before GitHub URLs, e.g. https://your-proxy.example.com/</string>
+    <string name="common_ok">OK</string>
 </resources>

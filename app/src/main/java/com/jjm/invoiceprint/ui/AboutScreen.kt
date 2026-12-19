@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
 import com.jjm.invoiceprint.R
+import com.jjm.invoiceprint.update.UpdateChannel
 import com.jjm.invoiceprint.update.UpdateCheckResult
 import com.jjm.invoiceprint.update.UpdateInfo
 import com.jjm.invoiceprint.update.UpdateManager
@@ -35,6 +36,7 @@ import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.SnackbarHostState
 import io.github.suqi8.coui.kmp.icon.COUIIcons
+import io.github.suqi8.coui.kmp.icon.extended.Download
 import io.github.suqi8.coui.kmp.icon.extended.Link
 import io.github.suqi8.coui.kmp.icon.extended.Update
 import io.github.suqi8.coui.kmp.layout.DialogButtonBar
@@ -43,6 +45,8 @@ import io.github.suqi8.coui.kmp.overlay.OverlayDialog
 import io.github.suqi8.coui.kmp.overlay.OverlayLoadingDialog
 import io.github.suqi8.coui.kmp.preference.AppInfoPreference
 import io.github.suqi8.coui.kmp.preference.ArrowPreference
+import io.github.suqi8.coui.kmp.preference.EditTextPreference
+import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference
 import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.rememberCOUIFlingBehavior
@@ -68,6 +72,17 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val snackbarHostState = remember { SnackbarHostState() }
     var updateState by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Idle) }
 
+    val prefs = remember(context) { context.getSharedPreferences("updates", Context.MODE_PRIVATE) }
+    var channelId by remember { mutableStateOf(prefs.getString("channel", UpdateChannel.AUTO.id) ?: UpdateChannel.AUTO.id) }
+    val channel = UpdateChannel.fromId(channelId)
+    var customPrefix by remember { mutableStateOf(prefs.getString("custom_prefix", "") ?: "") }
+    val channelItems = listOf(
+        stringResource(R.string.update_channel_auto),
+        stringResource(R.string.update_channel_github),
+        stringResource(R.string.update_channel_jsdelivr),
+        stringResource(R.string.update_channel_custom),
+    )
+
     val packageInfo = remember(context) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
     }
@@ -78,7 +93,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         if (updateState !is UpdateUiState.Checking && updateState !is UpdateUiState.Downloading) {
             updateState = UpdateUiState.Checking
             scope.launch {
-                when (val result = UpdateManager.checkForUpdate(versionCode)) {
+                when (val result = UpdateManager.checkForUpdate(versionCode, channel, customPrefix)) {
                     is UpdateCheckResult.Available -> updateState = UpdateUiState.Available(result.info)
                     is UpdateCheckResult.UpToDate -> {
                         updateState = UpdateUiState.Idle
@@ -93,7 +108,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     fun startDownload(info: UpdateInfo) {
         updateState = UpdateUiState.Downloading(0)
         scope.launch {
-            val result = UpdateManager.downloadApk(context, info) { percent ->
+            val result = UpdateManager.downloadApk(context, info, channel, customPrefix) { percent ->
                 withContext(Dispatchers.Main) {
                     updateState = UpdateUiState.Downloading(percent)
                 }
@@ -161,6 +176,52 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                     },
                                     onClick = startCheck,
                                 )
+                            }
+                            item {
+                                OverlayDropdownPreference(
+                                    title = stringResource(R.string.update_channel_title),
+                                    summary = stringResource(R.string.update_channel_summary),
+                                    items = channelItems,
+                                    selectedIndex = channel.ordinal,
+                                    onSelectedIndexChange = { index ->
+                                        val selected = UpdateChannel.entries.getOrNull(index) ?: UpdateChannel.AUTO
+                                        channelId = selected.id
+                                        prefs.edit().putString("channel", selected.id).apply()
+                                    },
+                                    startAction = {
+                                        Icon(
+                                            imageVector = COUIIcons.Download,
+                                            contentDescription = null,
+                                            tint = COUITheme.colorScheme.primary,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    },
+                                )
+                            }
+                            if (channel == UpdateChannel.CUSTOM) {
+                                item {
+                                    EditTextPreference(
+                                        value = customPrefix,
+                                        onValueChange = { value ->
+                                            val normalized = value.trim()
+                                            customPrefix = normalized
+                                            prefs.edit().putString("custom_prefix", normalized).apply()
+                                        },
+                                        title = stringResource(R.string.update_custom_mirror_title),
+                                        positiveButtonText = stringResource(R.string.common_ok),
+                                        negativeButtonText = stringResource(R.string.cancel),
+                                        summary = stringResource(R.string.update_custom_mirror_summary),
+                                        hint = UpdateManager.DEFAULT_CUSTOM_PREFIX,
+                                        startAction = {
+                                            Icon(
+                                                imageVector = COUIIcons.Link,
+                                                contentDescription = null,
+                                                tint = COUITheme.colorScheme.primary,
+                                                modifier = Modifier.size(24.dp),
+                                            )
+                                        },
+                                    )
+                                }
                             }
                         }
                     }

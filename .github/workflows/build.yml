@@ -62,6 +62,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           set -euo pipefail
           APK=app/build/outputs/apk/release/app-release.apk
@@ -76,15 +77,25 @@ jobs:
           gh release edit latest-build --prerelease --notes "versionCode=${VERSION_CODE}
           versionName=${VERSION_NAME}
           commit=${GITHUB_SHA}"
-          cat > update.json <<EOF
-          {
-            "versionCode": ${VERSION_CODE},
-            "versionName": "${VERSION_NAME}",
-            "apk": "https://github.com/${GITHUB_REPOSITORY}/releases/download/latest-build/invoice-print-release.apk",
-            "sha256": "${SHA}",
-            "size": ${SIZE}
-          }
-          EOF
+          echo "$UPDATE_SIGNING_KEY" | base64 -d > /tmp/update-signing-key.pem
+          export VERSION_CODE VERSION_NAME SHA SIZE GITHUB_REPOSITORY
+          python3 - <<'PY'
+          import base64, json, os, subprocess
+          payload = json.dumps({
+              "versionCode": int(os.environ["VERSION_CODE"]),
+              "versionName": os.environ["VERSION_NAME"],
+              "apk": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/latest-build/invoice-print-release.apk",
+              "sha256": os.environ["SHA"],
+              "size": int(os.environ["SIZE"]),
+          }, separators=(",", ":"))
+          with open("/tmp/update-payload.json", "w") as f:
+              f.write(payload)
+          signature = subprocess.check_output(
+              ["openssl", "dgst", "-sha256", "-sign", "/tmp/update-signing-key.pem", "/tmp/update-payload.json"]
+          )
+          with open("update.json", "w") as f:
+              json.dump({"payload": payload, "signature": base64.b64encode(signature).decode()}, f)
+          PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add update.json

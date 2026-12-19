@@ -63,9 +63,18 @@
     <string name="update_downloading_title">正在下载更新</string>
     <string name="update_downloading_progress">正在下载… %1$d%%</string>
     <string name="update_failed_title">检查更新失败</string>
-    <string name="update_failed_summary">无法连接更新服务，请检查网络，或打开发布页手动下载。</string>
+    <string name="update_failed_summary">无法连接更新服务，请检查网络、切换更新渠道，或打开发布页手动下载。</string>
     <string name="update_download_failed_title">下载失败</string>
-    <string name="update_download_failed_summary">APK 下载失败，请重试或打开发布页手动下载。</string>
+    <string name="update_download_failed_summary">APK 下载失败，请切换更新渠道、重试或打开发布页手动下载。</string>
     <string name="update_open_release">打开发布页</string>
     <string name="update_install_failed">无法打开系统安装程序</string>
+    <string name="update_channel_title">更新渠道</string>
+    <string name="update_channel_summary">选择从哪个来源检查和下载更新</string>
+    <string name="update_channel_auto">自动（GitHub → jsDelivr）</string>
+    <string name="update_channel_github">GitHub</string>
+    <string name="update_channel_jsdelivr">jsDelivr CDN</string>
+    <string name="update_channel_custom">自定义镜像</string>
+    <string name="update_custom_mirror_title">自定义镜像前缀</string>
+    <string name="update_custom_mirror_summary">拼接在 GitHub 地址前的代理前缀，例如 https://your-proxy.example.com/</string>
+    <string name="common_ok">确定</string>
 </resources>

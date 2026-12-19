@@ -2,6 +2,7 @@ package com.jjm.invoiceprint.update
 
 import android.content.Context
 import android.content.Intent
+import android.util.Base64
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -9,7 +10,23 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.KeyFactory
 import java.security.MessageDigest
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+
+/** Where the app fetches update.json and the APK from. */
+enum class UpdateChannel(val id: String) {
+    AUTO("auto"),
+    GITHUB("github"),
+    JSDELIVR("jsdelivr"),
+    CUSTOM("custom"),
+    ;
+
+    companion object {
+        fun fromId(id: String?): UpdateChannel = entries.firstOrNull { it.id == id } ?: AUTO
+    }
+}
 
 data class UpdateInfo(
     val versionCode: Int,
@@ -26,63 +43,96 @@ sealed interface UpdateCheckResult {
 }
 
 /**
- * Checks GitHub Releases for a newer APK and downloads it.
+ * Checks for a newer APK published on GitHub Releases.
  *
- * GitHub is slow or blocked in some networks, so every request tries several sources:
- * jsDelivr mirrors of this repository (update.json on main, the APK on the `apk` branch),
- * raw.githubusercontent.com, GitHub API, and a few public GitHub proxy prefixes.
+ * update.json is signed (ECDSA P-256) and verified with the public key embedded below, and the
+ * downloaded APK is checked against the signed SHA-256. Mirrors (jsDelivr CDN, a custom GitHub
+ * proxy prefix) therefore cannot tamper with the update even if they are untrusted.
  */
 object UpdateManager {
     private const val REPO = "jj-m-j/invoice-print"
     private const val USER_AGENT = "InvoicePrint-Android"
     const val RELEASE_PAGE_URL = "https://github.com/$REPO/releases/tag/latest-build"
+    const val DEFAULT_CUSTOM_PREFIX = "https://your-proxy.example.com/"
 
-    private val manifestUrls = listOf(
+    /** DER-encoded ECDSA P-256 public key of the update manifest signing key. */
+    private const val UPDATE_PUBLIC_KEY_B64 =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEnuz/VeSnamKFRhZgWN9C2aUEl1w3ZiPJudbVZTD3Wdf/JG2ys4q0JTwStTltKcmB7vkfOATY4CNNn7l1JaazgA=="
+
+    private const val GITHUB_RAW_MANIFEST = "https://raw.githubusercontent.com/$REPO/main/update.json"
+
+    private val jsdelivrManifestUrls = listOf(
         "https://cdn.jsdelivr.net/gh/$REPO@main/update.json",
         "https://fastly.jsdelivr.net/gh/$REPO@main/update.json",
         "https://gcore.jsdelivr.net/gh/$REPO@main/update.json",
-        "https://raw.githubusercontent.com/$REPO/main/update.json",
-        "https://gh-proxy.com/https://raw.githubusercontent.com/$REPO/main/update.json",
-        "https://ghfast.top/https://raw.githubusercontent.com/$REPO/main/update.json",
-        "https://ghproxy.net/https://raw.githubusercontent.com/$REPO/main/update.json",
     )
 
-    private val releaseApiUrls = listOf(
-        "https://api.github.com/repos/$REPO/releases/tags/latest-build",
-        "https://gh-proxy.com/https://api.github.com/repos/$REPO/releases/tags/latest-build",
-        "https://ghfast.top/https://api.github.com/repos/$REPO/releases/tags/latest-build",
-    )
-
-    private val apkMirrorUrls = listOf(
+    private val jsdelivrApkUrls = listOf(
         "https://cdn.jsdelivr.net/gh/$REPO@apk/invoice-print-release.apk",
         "https://fastly.jsdelivr.net/gh/$REPO@apk/invoice-print-release.apk",
         "https://gcore.jsdelivr.net/gh/$REPO@apk/invoice-print-release.apk",
     )
 
-    private val proxyPrefixes = listOf(
-        "https://gh-proxy.com/",
-        "https://ghfast.top/",
-        "https://ghproxy.net/",
-    )
-
-    suspend fun checkForUpdate(currentVersionCode: Int): UpdateCheckResult = withContext(Dispatchers.IO) {
-        for (url in manifestUrls) {
-            val info = runCatching { fetchManifest(url) }.getOrNull()
-            if (info != null) return@withContext compare(info, currentVersionCode)
+    private fun manifestUrls(channel: UpdateChannel, customPrefix: String): List<String> {
+        val prefix = normalizePrefix(customPrefix)
+        return when (channel) {
+            UpdateChannel.GITHUB -> listOf(GITHUB_RAW_MANIFEST)
+            UpdateChannel.JSDELIVR -> jsdelivrManifestUrls
+            UpdateChannel.CUSTOM -> if (prefix.isBlank()) listOf(GITHUB_RAW_MANIFEST) else listOf(prefix + GITHUB_RAW_MANIFEST)
+            UpdateChannel.AUTO -> buildList {
+                add(GITHUB_RAW_MANIFEST)
+                addAll(jsdelivrManifestUrls)
+                if (prefix.isNotBlank()) add(prefix + GITHUB_RAW_MANIFEST)
+            }
         }
-        for (url in releaseApiUrls) {
-            val info = runCatching { fetchRelease(url) }.getOrNull()
-            if (info != null) return@withContext compare(info, currentVersionCode)
-        }
-        UpdateCheckResult.Failed
     }
 
-    private fun compare(info: UpdateInfo, currentVersionCode: Int): UpdateCheckResult =
-        if (info.versionCode > currentVersionCode) UpdateCheckResult.Available(info) else UpdateCheckResult.UpToDate
+    private fun apkUrls(channel: UpdateChannel, info: UpdateInfo, customPrefix: String): List<String> {
+        val prefix = normalizePrefix(customPrefix)
+        val github = info.apkUrl.takeIf { it.isNotBlank() }
+        return when (channel) {
+            UpdateChannel.GITHUB -> listOfNotNull(github)
+            UpdateChannel.JSDELIVR -> jsdelivrApkUrls + listOfNotNull(github)
+            UpdateChannel.CUSTOM -> buildList {
+                if (prefix.isNotBlank() && github != null) add(prefix + github)
+                if (github != null) add(github)
+            }
+            UpdateChannel.AUTO -> buildList {
+                addAll(jsdelivrApkUrls)
+                if (prefix.isNotBlank() && github != null) add(prefix + github)
+                if (github != null) add(github)
+            }
+        }
+    }
+
+    private fun normalizePrefix(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        return if (trimmed.endsWith("/")) trimmed else "$trimmed/"
+    }
+
+    suspend fun checkForUpdate(
+        currentVersionCode: Int,
+        channel: UpdateChannel,
+        customPrefix: String,
+    ): UpdateCheckResult = withContext(Dispatchers.IO) {
+        var anySucceeded = false
+        for (url in manifestUrls(channel, customPrefix)) {
+            val info = runCatching { fetchManifest(url) }.getOrNull() ?: continue
+            anySucceeded = true
+            if (info.versionCode > currentVersionCode) return@withContext UpdateCheckResult.Available(info)
+        }
+        if (anySucceeded) UpdateCheckResult.UpToDate else UpdateCheckResult.Failed
+    }
 
     private fun fetchManifest(url: String): UpdateInfo? {
         val text = getText(url) ?: return null
-        val json = JSONObject(text)
+        val wrapper = JSONObject(text)
+        val payload = wrapper.optString("payload")
+        val signature = wrapper.optString("signature")
+        if (payload.isBlank() || signature.isBlank()) return null
+        if (!verifySignature(payload, signature)) return null
+        val json = JSONObject(payload)
         return UpdateInfo(
             versionCode = json.optInt("versionCode"),
             versionName = json.optString("versionName"),
@@ -92,40 +142,26 @@ object UpdateManager {
         ).takeIf { it.versionCode > 0 && it.apkUrl.isNotBlank() }
     }
 
-    private fun fetchRelease(url: String): UpdateInfo? {
-        val text = getText(url) ?: return null
-        val json = JSONObject(text)
-        val body = json.optString("body")
-        val versionCode = Regex("""versionCode=(\d+)""").find(body)?.groupValues?.get(1)?.toIntOrNull() ?: return null
-        val versionName = Regex("""versionName=(\S+)""").find(body)?.groupValues?.get(1).orEmpty()
-        val assets = json.optJSONArray("assets") ?: return null
-        var apkUrl = ""
-        for (i in 0 until assets.length()) {
-            val asset = assets.optJSONObject(i) ?: continue
-            if (asset.optString("name") == "invoice-print-release.apk") {
-                apkUrl = asset.optString("browser_download_url")
-                break
-            }
-        }
-        if (apkUrl.isBlank()) return null
-        return UpdateInfo(versionCode, versionName, apkUrl, "", 0L)
-    }
+    private fun verifySignature(payload: String, signatureB64: String): Boolean = runCatching {
+        val keyBytes = Base64.decode(UPDATE_PUBLIC_KEY_B64, Base64.DEFAULT)
+        val publicKey = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(keyBytes))
+        val verifier = Signature.getInstance("SHA256withECDSA")
+        verifier.initVerify(publicKey)
+        verifier.update(payload.toByteArray(Charsets.UTF_8))
+        verifier.verify(Base64.decode(signatureB64, Base64.DEFAULT))
+    }.getOrDefault(false)
 
     suspend fun downloadApk(
         context: Context,
         info: UpdateInfo,
+        channel: UpdateChannel,
+        customPrefix: String,
         onProgress: suspend (Int) -> Unit,
     ): Result<File> = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val target = File(dir, "invoice-print-${info.versionName.ifBlank { "update" }}.apk")
-        val sources = buildList {
-            addAll(apkMirrorUrls)
-            if (info.apkUrl.isNotBlank()) {
-                add(info.apkUrl)
-                proxyPrefixes.forEach { prefix -> add(prefix + info.apkUrl) }
-            }
-        }
+        val sources = apkUrls(channel, info, customPrefix)
         var lastError: Throwable? = null
         for (source in sources) {
             val temp = File(dir, "download.tmp")
@@ -236,7 +272,9 @@ object UpdateManager {
         if (!file.exists() || file.length() < 4) return false
         val header = ByteArray(2)
         return runCatching {
-            file.inputStream().use { it.read(header) } == 2 && header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte()
+            file.inputStream().use { it.read(header) } == 2 &&
+                header[0] == 'P'.code.toByte() &&
+                header[1] == 'K'.code.toByte()
         }.getOrDefault(false)
     }
 
@@ -251,8 +289,7 @@ object UpdateManager {
             }
         }
         return digest.digest().joinToString("") { byte ->
-            val value = byte.toInt() and 0xff
-            "%02x".format(value)
+            "%02x".format(byte.toInt() and 0xff)
         }
     }
 }
