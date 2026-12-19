@@ -16,6 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,12 +68,50 @@ private sealed interface UpdateUiState {
     data class Failed(val download: Boolean) : UpdateUiState
 }
 
+/** Keeps the update dialog across recomposition / predictive-back remounts (in-flight states reset). */
+private val UpdateUiStateSaver: Saver<MutableState<UpdateUiState>, Any> = listSaver(
+    save = { state ->
+        when (val value = state.value) {
+            is UpdateUiState.Idle -> listOf("idle")
+            is UpdateUiState.Checking -> listOf("checking")
+            is UpdateUiState.Available -> listOf(
+                "available",
+                value.info.versionCode.toString(),
+                value.info.versionName,
+                value.info.apkUrl,
+                value.info.sha256,
+                value.info.size.toString(),
+            )
+            is UpdateUiState.Downloading -> listOf("downloading", value.percent.toString())
+            is UpdateUiState.Failed -> listOf("failed", if (value.download) "1" else "0")
+        }
+    },
+    restore = { items ->
+        val restored = when (items.firstOrNull()) {
+            "available" -> UpdateUiState.Available(
+                UpdateInfo(
+                    versionCode = items.getOrNull(1)?.toIntOrNull() ?: 0,
+                    versionName = items.getOrNull(2).orEmpty(),
+                    apkUrl = items.getOrNull(3).orEmpty(),
+                    sha256 = items.getOrNull(4).orEmpty(),
+                    size = items.getOrNull(5)?.toLongOrNull() ?: 0L,
+                ),
+            )
+            "failed" -> UpdateUiState.Failed(download = items.getOrNull(1) == "1")
+            else -> UpdateUiState.Idle
+        }
+        mutableStateOf(restored)
+    },
+)
+
 @Composable
 fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    var updateState by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Idle) }
+    var updateState by rememberSaveable(stateSaver = UpdateUiStateSaver) {
+        mutableStateOf<UpdateUiState>(UpdateUiState.Idle)
+    }
 
     val prefs = remember(context) { context.getSharedPreferences("updates", Context.MODE_PRIVATE) }
     var channelId by remember { mutableStateOf(prefs.getString("channel", UpdateChannel.AUTO.id) ?: UpdateChannel.AUTO.id) }
