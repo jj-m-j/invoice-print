@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="print_cache" path="print/" />
     <files-path name="export_files" path="exports/" />
+    <cache-path name="updates" path="updates/" />
 </paths>

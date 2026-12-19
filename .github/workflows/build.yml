@@ -57,12 +57,47 @@ jobs:
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
-      - name: Publish rolling release
+      - name: Publish rolling release and update manifest
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk invoice-print-release.apk
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          VERSION_NAME=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          VERSION_CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts)
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          SIZE=$(stat -c%s "$APK")
+          cp "$APK" invoice-print-release.apk
           gh release view latest-build >/dev/null 2>&1 || \
-            gh release create latest-build --prerelease --title "Latest build" --notes "Automatically built from main (${{ github.sha }})"
+            gh release create latest-build --prerelease --title "Latest build" --notes "Invoice Print latest build"
           gh release upload latest-build invoice-print-release.apk --clobber
+          gh release edit latest-build --prerelease --notes "versionCode=${VERSION_CODE}
+          versionName=${VERSION_NAME}
+          commit=${GITHUB_SHA}"
+          cat > update.json <<EOF
+          {
+            "versionCode": ${VERSION_CODE},
+            "versionName": "${VERSION_NAME}",
+            "apk": "https://github.com/${GITHUB_REPOSITORY}/releases/download/latest-build/invoice-print-release.apk",
+            "sha256": "${SHA}",
+            "size": ${SIZE}
+          }
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update update.json for v${VERSION_NAME} (${VERSION_CODE}) [skip ci]"
+            git push
+          fi
+          rm -rf /tmp/apk-branch && mkdir -p /tmp/apk-branch
+          cd /tmp/apk-branch
+          git init -q -b apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp "$GITHUB_WORKSPACE/$APK" invoice-print-release.apk
+          git add invoice-print-release.apk
+          git commit -q -m "APK v${VERSION_NAME} (${VERSION_CODE})"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" apk
