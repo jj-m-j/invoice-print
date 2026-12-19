@@ -1,0 +1,98 @@
+name: Mirror to Gitee
+
+on:
+  workflow_run:
+    workflows: ["Build APK"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  mirror:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: invoice-print-apks
+          path: apk-artifact
+          run-id: ${{ github.event.workflow_run.id || '' }}
+          github-token: ${{ github.token }}
+
+      - name: Upload to Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_REPO: ${{ secrets.GITEE_REPO }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GITEE_TOKEN" ] || [ -z "$GITEE_REPO" ]; then
+            echo "Gitee secrets not configured, skipping."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import base64, json, os, time, urllib.error, urllib.parse, urllib.request
+
+          token = os.environ["GITEE_TOKEN"]
+          repo = os.environ["GITEE_REPO"]
+          api = f"https://gitee.com/api/v5/repos/{repo}"
+          branch = "dist"
+
+          def request(method, path, form=None, timeout=60):
+              body = urllib.parse.urlencode(form).encode() if form is not None else None
+              req = urllib.request.Request(
+                  api + path,
+                  data=body,
+                  method=method,
+                  headers={"Content-Type": "application/x-www-form-urlencoded"} if body else {},
+              )
+              with urllib.request.urlopen(req, timeout=timeout) as resp:
+                  data = resp.read()
+                  return json.loads(data) if data else {}
+
+          def current_sha(path):
+              try:
+                  info = request("GET", f"/contents/{path}?ref={branch}&access_token={token}", timeout=20)
+                  return info.get("sha") if isinstance(info, dict) else None
+              except Exception:
+                  return None
+
+          def upload(path, file_path, message):
+              content = open(file_path, "rb").read()
+              encoded = base64.b64encode(content).decode()
+              last_error = None
+              for attempt in range(4):
+                  sha = current_sha(path)
+                  form = {
+                      "access_token": token,
+                      "content": encoded,
+                      "message": message,
+                      "branch": branch,
+                  }
+                  method = "POST"
+                  if sha:
+                      form["sha"] = sha
+                      method = "PUT"
+                  try:
+                      request(method, f"/contents/{path}", form=form, timeout=120)
+                      print(f"uploaded {path} ({len(content)} bytes)")
+                      return
+                  except urllib.error.HTTPError as e:
+                      last_error = f"HTTP {e.code}: {e.read()[:200]!r}"
+                  except Exception as e:
+                      last_error = repr(e)
+                  print(f"attempt {attempt + 1} failed for {path}: {last_error}")
+                  time.sleep(3)
+              raise SystemExit(f"failed to upload {path}: {last_error}")
+
+          upload("update.json", "update.json", "Mirror update manifest")
+          upload("invoice-print-release.apk", "apk-artifact/release/app-release.apk", "Mirror release APK")
+          PY
