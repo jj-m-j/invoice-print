@@ -1,2 +1,4 @@
 # BouncyCastle is excluded: it is only used for certificate-encrypted PDFs.
 -dontwarn org.bouncycastle.**
+# Optional JPEG 2000 codec for pdfbox-android is not bundled.
+-dontwarn com.gemalto.jp2.**
