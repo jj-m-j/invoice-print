@@ -38,7 +38,7 @@ import io.github.suqi8.coui.kmp.basic.SnackbarHostState
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Download
 import io.github.suqi8.coui.kmp.icon.extended.Link
-import io.github.suqi8.coui.kmp.icon.extended.Update
+import io.github.suqi8.coui.kmp.icon.extended.Refresh
 import io.github.suqi8.coui.kmp.layout.DialogButtonBar
 import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.overlay.OverlayDialog
@@ -169,7 +169,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                     summary = stringResource(R.string.update_check_summary, versionName),
                                     startAction = {
                                         Icon(
-                                            imageVector = COUIIcons.Update,
+                                            imageVector = COUIIcons.Refresh,
                                             contentDescription = null,
                                             tint = COUITheme.colorScheme.primary,
                                             modifier = Modifier.size(24.dp),
