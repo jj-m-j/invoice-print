@@ -70,9 +70,9 @@ private sealed interface UpdateUiState {
 }
 
 /** Keeps the update dialog across recomposition / predictive-back remounts (in-flight states reset). */
-private val UpdateUiStateSaver: Saver<MutableState<UpdateUiState>, Any> = listSaver(
-    save = { state ->
-        when (val value = state.value) {
+private val UpdateUiStateSaver: Saver<UpdateUiState, Any> = listSaver(
+    save = { value ->
+        when (value) {
             is UpdateUiState.Idle -> listOf("idle")
             is UpdateUiState.Checking -> listOf("checking")
             is UpdateUiState.Available -> listOf(
@@ -88,7 +88,7 @@ private val UpdateUiStateSaver: Saver<MutableState<UpdateUiState>, Any> = listSa
         }
     },
     restore = { items ->
-        val restored = when (items.firstOrNull()) {
+        when (items.firstOrNull()) {
             "available" -> UpdateUiState.Available(
                 UpdateInfo(
                     versionCode = items.getOrNull(1)?.toIntOrNull() ?: 0,
@@ -101,7 +101,6 @@ private val UpdateUiStateSaver: Saver<MutableState<UpdateUiState>, Any> = listSa
             "failed" -> UpdateUiState.Failed(download = items.getOrNull(1) == "1")
             else -> UpdateUiState.Idle
         }
-        mutableStateOf(restored)
     },
 )
 

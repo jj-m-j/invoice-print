@@ -65,6 +65,10 @@ jobs:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin main
+          git reset -q --hard origin/main
           APK=app/build/outputs/apk/release/app-release.apk
           VERSION_NAME=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
           VERSION_CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts)
@@ -96,12 +100,15 @@ jobs:
           with open("update.json", "w") as f:
               json.dump({"payload": payload, "signature": base64.b64encode(signature).decode()}, f)
           PY
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add update.json
           if ! git diff --cached --quiet; then
             git commit -m "Update update.json for v${VERSION_NAME} (${VERSION_CODE}) [skip ci]"
-            git push
+            for attempt in 1 2 3; do
+              if git push; then break; fi
+              git fetch -q origin main
+              git rebase -q origin/main || true
+              sleep 2
+            done
           fi
           rm -rf /tmp/apk-branch && mkdir -p /tmp/apk-branch
           cd /tmp/apk-branch
