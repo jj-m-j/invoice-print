@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
@@ -308,53 +309,57 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 ),
             )
 
-            if (state is UpdateUiState.Available) {
-                OverlayDialog(
-                    show = true,
-                    title = stringResource(R.string.update_available_title, state.info.versionName),
-                    summary = stringResource(R.string.update_available_summary, versionName),
-                    onDismissRequest = { updateState = UpdateUiState.Idle },
-                ) {
-                    DialogButtonBar(
-                        negative = DialogButtonBarAction(
-                            text = stringResource(R.string.cancel),
-                            onClick = { updateState = UpdateUiState.Idle },
-                        ),
-                        positive = DialogButtonBarAction(
-                            text = stringResource(R.string.update_download),
-                            recommended = true,
-                            onClick = { startDownload(state.info) },
-                        ),
-                    )
-                }
+            // Keep the dialogs composed while `show` turns false so COUI can play its exit
+            // animation (including a committed predictive-back gesture) instead of vanishing.
+            val availableInfo = (state as? UpdateUiState.Available)?.info
+            var lastAvailableInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+            SideEffect { if (availableInfo != null) lastAvailableInfo = availableInfo }
+            OverlayDialog(
+                show = availableInfo != null,
+                title = stringResource(R.string.update_available_title, lastAvailableInfo?.versionName.orEmpty()),
+                summary = stringResource(R.string.update_available_summary, versionName),
+                onDismissRequest = { updateState = UpdateUiState.Idle },
+            ) {
+                DialogButtonBar(
+                    negative = DialogButtonBarAction(
+                        text = stringResource(R.string.cancel),
+                        onClick = { updateState = UpdateUiState.Idle },
+                    ),
+                    positive = DialogButtonBarAction(
+                        text = stringResource(R.string.update_download),
+                        recommended = true,
+                        onClick = { availableInfo?.let { startDownload(it) } },
+                    ),
+                )
             }
 
-            if (state is UpdateUiState.Failed) {
-                OverlayDialog(
-                    show = true,
-                    title = stringResource(
-                        if (state.download) R.string.update_download_failed_title else R.string.update_failed_title,
+            val failed = state as? UpdateUiState.Failed
+            var lastFailedDownload by remember { mutableStateOf(false) }
+            SideEffect { if (failed != null) lastFailedDownload = failed.download }
+            OverlayDialog(
+                show = failed != null,
+                title = stringResource(
+                    if (lastFailedDownload) R.string.update_download_failed_title else R.string.update_failed_title,
+                ),
+                summary = stringResource(
+                    if (lastFailedDownload) R.string.update_download_failed_summary else R.string.update_failed_summary,
+                ),
+                onDismissRequest = { updateState = UpdateUiState.Idle },
+            ) {
+                DialogButtonBar(
+                    negative = DialogButtonBarAction(
+                        text = stringResource(R.string.close),
+                        onClick = { updateState = UpdateUiState.Idle },
                     ),
-                    summary = stringResource(
-                        if (state.download) R.string.update_download_failed_summary else R.string.update_failed_summary,
+                    positive = DialogButtonBarAction(
+                        text = stringResource(R.string.update_open_release),
+                        recommended = true,
+                        onClick = {
+                            updateState = UpdateUiState.Idle
+                            openUrl(context, UpdateManager.RELEASE_PAGE_URL)
+                        },
                     ),
-                    onDismissRequest = { updateState = UpdateUiState.Idle },
-                ) {
-                    DialogButtonBar(
-                        negative = DialogButtonBarAction(
-                            text = stringResource(R.string.close),
-                            onClick = { updateState = UpdateUiState.Idle },
-                        ),
-                        positive = DialogButtonBarAction(
-                            text = stringResource(R.string.update_open_release),
-                            recommended = true,
-                            onClick = {
-                                updateState = UpdateUiState.Idle
-                                openUrl(context, UpdateManager.RELEASE_PAGE_URL)
-                            },
-                        ),
-                    )
-                }
+                )
             }
         }
     }

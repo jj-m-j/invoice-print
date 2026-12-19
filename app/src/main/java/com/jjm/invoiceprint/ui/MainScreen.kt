@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -544,48 +545,47 @@ fun MainScreen(repository: InvoiceRepository, onOpenAbout: () -> Unit, modifier:
                     onClick = cancelAutoUpdate,
                 ),
             )
-            if (auto is AutoUpdateState.Available) {
-                OverlayDialog(
-                    show = true,
-                    title = stringResource(R.string.update_available_title, auto.info.versionName),
-                    summary = stringResource(R.string.update_available_summary, appVersionName),
-                    onDismissRequest = { autoUpdate = AutoUpdateState.Idle },
-                ) {
-                    DialogButtonBar(
-                        negative = DialogButtonBarAction(
-                            text = stringResource(R.string.cancel),
-                            onClick = { autoUpdate = AutoUpdateState.Idle },
-                        ),
-                        positive = DialogButtonBarAction(
-                            text = stringResource(R.string.update_download),
-                            recommended = true,
-                            onClick = { startAutoDownload(auto.info) },
-                        ),
-                    )
-                }
+            val autoAvailableInfo = (auto as? AutoUpdateState.Available)?.info
+            var lastAutoInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+            SideEffect { if (autoAvailableInfo != null) lastAutoInfo = autoAvailableInfo }
+            OverlayDialog(
+                show = autoAvailableInfo != null,
+                title = stringResource(R.string.update_available_title, lastAutoInfo?.versionName.orEmpty()),
+                summary = stringResource(R.string.update_available_summary, appVersionName),
+                onDismissRequest = { autoUpdate = AutoUpdateState.Idle },
+            ) {
+                DialogButtonBar(
+                    negative = DialogButtonBarAction(
+                        text = stringResource(R.string.cancel),
+                        onClick = { autoUpdate = AutoUpdateState.Idle },
+                    ),
+                    positive = DialogButtonBarAction(
+                        text = stringResource(R.string.update_download),
+                        recommended = true,
+                        onClick = { autoAvailableInfo?.let { startAutoDownload(it) } },
+                    ),
+                )
             }
-            if (auto is AutoUpdateState.Failed) {
-                OverlayDialog(
-                    show = true,
-                    title = stringResource(R.string.update_download_failed_title),
-                    summary = stringResource(R.string.update_download_failed_summary),
-                    onDismissRequest = { autoUpdate = AutoUpdateState.Idle },
-                ) {
-                    DialogButtonBar(
-                        negative = DialogButtonBarAction(
-                            text = stringResource(R.string.close),
-                            onClick = { autoUpdate = AutoUpdateState.Idle },
-                        ),
-                        positive = DialogButtonBarAction(
-                            text = stringResource(R.string.update_open_release),
-                            recommended = true,
-                            onClick = {
-                                autoUpdate = AutoUpdateState.Idle
-                                openUrl(context, UpdateManager.RELEASE_PAGE_URL)
-                            },
-                        ),
-                    )
-                }
+            OverlayDialog(
+                show = auto is AutoUpdateState.Failed,
+                title = stringResource(R.string.update_download_failed_title),
+                summary = stringResource(R.string.update_download_failed_summary),
+                onDismissRequest = { autoUpdate = AutoUpdateState.Idle },
+            ) {
+                DialogButtonBar(
+                    negative = DialogButtonBarAction(
+                        text = stringResource(R.string.close),
+                        onClick = { autoUpdate = AutoUpdateState.Idle },
+                    ),
+                    positive = DialogButtonBarAction(
+                        text = stringResource(R.string.update_open_release),
+                        recommended = true,
+                        onClick = {
+                            autoUpdate = AutoUpdateState.Idle
+                            openUrl(context, UpdateManager.RELEASE_PAGE_URL)
+                        },
+                    ),
+                )
             }
         }
     }
