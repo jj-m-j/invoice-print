@@ -15,7 +15,7 @@ jobs:
   mirror:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -41,6 +41,7 @@ jobs:
           python3 - <<'PY'
           import base64, json, os, time, urllib.error, urllib.parse, urllib.request
 
+          UPLOAD_TIMEOUT = int(os.environ.get("GITEE_UPLOAD_TIMEOUT", "1800"))
           token = os.environ["GITEE_TOKEN"]
           repo = os.environ["GITEE_REPO"]
           api = f"https://gitee.com/api/v5/repos/{repo}"
@@ -69,7 +70,7 @@ jobs:
               content = open(file_path, "rb").read()
               encoded = base64.b64encode(content).decode()
               last_error = None
-              for attempt in range(4):
+              for attempt in range(2):
                   sha = current_sha(path)
                   form = {
                       "access_token": token,
@@ -82,7 +83,7 @@ jobs:
                       form["sha"] = sha
                       method = "PUT"
                   try:
-                      request(method, f"/contents/{path}", form=form, timeout=120)
+                      request(method, f"/contents/{path}", form=form, timeout=UPLOAD_TIMEOUT)
                       print(f"uploaded {path} ({len(content)} bytes)")
                       return
                   except urllib.error.HTTPError as e:
@@ -90,9 +91,9 @@ jobs:
                   except Exception as e:
                       last_error = repr(e)
                   print(f"attempt {attempt + 1} failed for {path}: {last_error}")
-                  time.sleep(3)
+                  time.sleep(5)
               raise SystemExit(f"failed to upload {path}: {last_error}")
 
-          upload("update.json", "update.json", "Mirror update manifest")
           upload("invoice-print-release.apk", "apk-artifact/release/app-release.apk", "Mirror release APK")
+          upload("update.json", "update.json", "Mirror update manifest")
           PY
