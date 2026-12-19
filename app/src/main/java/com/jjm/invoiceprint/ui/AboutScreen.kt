@@ -82,7 +82,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     CardListGroup {
                         item {
                             ArrowPreference(
-                                title = stringResource(R.string.about_project_title),
+                                title = stringResource(R.string.app_name),
                                 summary = PROJECT_URL.removePrefix("https://"),
                                 startAction = { LinkIcon() },
                                 onClick = { openUrl(context, PROJECT_URL) },
@@ -101,8 +101,8 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             }
             item(key = "footer") {
                 PagerFooterPreference(
-                    title = stringResource(R.string.about_footer_title),
-                    summary = stringResource(R.string.about_footer_summary),
+                    title = stringResource(R.string.app_name),
+                    summary = "",
                 )
             }
         }

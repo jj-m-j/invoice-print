@@ -4,17 +4,17 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import com.jjm.invoiceprint.data.InvoiceRepository
 import com.jjm.invoiceprint.ui.AboutScreen
 import com.jjm.invoiceprint.ui.InvoicePrintTheme
 import com.jjm.invoiceprint.ui.MainScreen
+import com.jjm.invoiceprint.ui.Route
+import io.github.suqi8.coui.kmp.nav.core.NavDisplay
+import io.github.suqi8.coui.kmp.nav.core.rememberNavBackStack
 
 class MainActivity : ComponentActivity() {
     private val repository: InvoiceRepository by lazy { InvoiceRepository.get(applicationContext) }
@@ -27,12 +27,21 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             InvoicePrintTheme {
-                var showAbout by rememberSaveable { mutableStateOf(false) }
-                BackHandler(enabled = showAbout) { showAbout = false }
-                if (showAbout) {
-                    AboutScreen(onBack = { showAbout = false })
-                } else {
-                    MainScreen(repository = repository, onOpenAbout = { showAbout = true })
+                val backStack = rememberNavBackStack<Route>(Route.Main)
+                NavDisplay(
+                    backStack = backStack,
+                    modifier = Modifier.fillMaxSize(),
+                    onBack = { backStack.removeLastOrNull() },
+                ) {
+                    entry<Route.Main> {
+                        MainScreen(
+                            repository = repository,
+                            onOpenAbout = { backStack.add(Route.About) },
+                        )
+                    }
+                    entry<Route.About> {
+                        AboutScreen(onBack = { backStack.removeLastOrNull() })
+                    }
                 }
             }
         }

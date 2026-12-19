@@ -1,0 +1,2 @@
+# BouncyCastle is excluded: it is only used for certificate-encrypted PDFs.
+-dontwarn org.bouncycastle.**

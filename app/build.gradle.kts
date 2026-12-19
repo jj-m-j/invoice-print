@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 android {
@@ -22,7 +23,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 code shrinking + resource shrinking + optimized defaults (AGP 9.3 DSL).
+            optimization {
+                enable = true
+            }
             // Signed with the debug key so the APK can be installed directly.
             signingConfig = signingConfigs.getByName("debug")
         }
@@ -41,6 +45,7 @@ android {
                 "META-INF/LICENSE.txt",
                 "META-INF/NOTICE",
                 "META-INF/NOTICE.txt",
+                "DebugProbesKt.bin",
             )
         }
     }
@@ -60,8 +65,13 @@ dependencies {
     implementation("io.github.suqi8.coui.kmp:coui-preference-android:2.3.0")
     implementation("io.github.suqi8.coui.kmp:coui-icons-android:2.3.0")
     implementation("io.github.suqi8.coui.kmp:coui-blur-android:2.3.0")
+    implementation("io.github.suqi8.coui.kmp:coui-nav-android:2.3.0")
 
-    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    // BouncyCastle (pulled by pdfbox-android) is only needed for certificate-encrypted
+    // PDFs; dropping it saves several MB of APK.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0") {
+        exclude(group = "org.bouncycastle")
+    }
 
     testImplementation("junit:junit:4.13.2")
 }

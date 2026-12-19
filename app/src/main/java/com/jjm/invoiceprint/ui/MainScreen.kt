@@ -61,19 +61,22 @@ import io.github.suqi8.coui.kmp.icon.extended.Delete
 import io.github.suqi8.coui.kmp.icon.extended.File
 import io.github.suqi8.coui.kmp.icon.extended.Info
 import io.github.suqi8.coui.kmp.icon.extended.Notes
+import io.github.suqi8.coui.kmp.icon.extended.Filter
 import io.github.suqi8.coui.kmp.icon.extended.SelectAll
-import io.github.suqi8.coui.kmp.icon.extended.Sort
 import io.github.suqi8.coui.kmp.interfaces.ExperimentalScrollBarApi
 import io.github.suqi8.coui.kmp.layout.DialogButtonBar
 import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.overlay.OverlayDialog
 import io.github.suqi8.coui.kmp.overlay.OverlayLoadingDialog
 import io.github.suqi8.coui.kmp.preference.CheckboxPreference
+import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference
 import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.rememberCOUIFlingBehavior
 import kotlinx.coroutines.launch
 import java.io.File as JavaFile
+import java.time.Instant
+import java.time.ZoneId
 
 private const val THUMB_WIDTH_PX = 180
 
@@ -96,17 +99,32 @@ fun MainScreen(repository: InvoiceRepository, onOpenAbout: () -> Unit, modifier:
     var generating by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var errorState by remember { mutableStateOf<ErrorState?>(null) }
-    var newestFirst by rememberSaveable { mutableStateOf(true) }
+    var dateFilter by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val sortedInvoices = remember(invoices, newestFirst) {
-        if (newestFirst) invoices.sortedByDescending { it.importedAt } else invoices.sortedBy { it.importedAt }
+    val importDates = remember(invoices) {
+        invoices.groupBy { importDateKey(it.importedAt) }
+            .map { (date, items) -> date to items.size }
+            .sortedByDescending { it.first }
     }
-    val selectedInvoices = remember(sortedInvoices, selectedIds) { sortedInvoices.filter { it.id in selectedIds } }
-    val totalSlots = remember(invoices) { invoices.sumOf { it.pageCount } }
+    val activeDate = dateFilter?.takeIf { value -> importDates.any { it.first == value } }
+    val visibleInvoices = remember(invoices, activeDate) {
+        if (activeDate == null) invoices else invoices.filter { importDateKey(it.importedAt) == activeDate }
+    }
+    val selectedInvoices = remember(visibleInvoices, selectedIds) {
+        visibleInvoices.filter { it.id in selectedIds }
+    }
+    val totalSlots = remember(visibleInvoices) { visibleInvoices.sumOf { it.pageCount } }
     val selectedSlots = remember(selectedInvoices) { selectedInvoices.sumOf { it.pageCount } }
     val a4Pages = PdfLayout.pageCount(selectedSlots)
-    val allSelected = invoices.isNotEmpty() && selectedIds.size >= invoices.size
+    val allSelected = visibleInvoices.isNotEmpty() && visibleInvoices.all { it.id in selectedIds }
     val previewPages = remember(selectedInvoices) { buildPreviewPages(selectedInvoices) }
+    val filterItems = buildList {
+        add(context.getString(R.string.filter_all_dates, invoices.size))
+        importDates.forEach { (date, count) ->
+            add(context.getString(R.string.filter_date_item, date, count))
+        }
+    }
+    val filterIndex = if (activeDate == null) 0 else importDates.indexOfFirst { it.first == activeDate } + 1
 
     LaunchedEffect(repository) {
         repository.events.collect { event ->
@@ -128,6 +146,7 @@ fun MainScreen(repository: InvoiceRepository, onOpenAbout: () -> Unit, modifier:
                         event.duplicates > 0 -> context.getString(R.string.import_duplicates_only, event.duplicates)
                         else -> context.getString(R.string.import_failed_only, event.failed)
                     }
+                    dateFilter = null
                     snackbarHostState.showSnackbar(message)
                 }
             }
@@ -265,20 +284,26 @@ fun MainScreen(repository: InvoiceRepository, onOpenAbout: () -> Unit, modifier:
                                         )
                                     }
                                     item {
-                                        BasicComponent(
-                                            title = stringResource(
-                                                if (newestFirst) R.string.sort_newest_first else R.string.sort_oldest_first,
-                                            ),
-                                            summary = stringResource(R.string.sort_summary),
+                                        OverlayDropdownPreference(
+                                            title = stringResource(R.string.filter_title),
+                                            summary = stringResource(R.string.filter_summary),
+                                            items = filterItems,
+                                            selectedIndex = filterIndex,
+                                            onSelectedIndexChange = { index ->
+                                                dateFilter = if (index == 0) {
+                                                    null
+                                                } else {
+                                                    importDates.getOrNull(index - 1)?.first
+                                                }
+                                            },
                                             startAction = {
                                                 Icon(
-                                                    imageVector = COUIIcons.Sort,
+                                                    imageVector = COUIIcons.Filter,
                                                     contentDescription = null,
                                                     tint = COUITheme.colorScheme.primary,
                                                     modifier = Modifier.size(24.dp),
                                                 )
                                             },
-                                            onClick = { newestFirst = !newestFirst },
                                         )
                                     }
                                     item {
@@ -294,7 +319,9 @@ fun MainScreen(repository: InvoiceRepository, onOpenAbout: () -> Unit, modifier:
                                                     modifier = Modifier.size(24.dp),
                                                 )
                                             },
-                                            onClick = { repository.setAllSelected(!allSelected) },
+                                            onClick = {
+                                                visibleInvoices.forEach { invoice -> repository.setSelected(invoice.id, !allSelected) }
+                                            },
                                         )
                                     }
                                     item {
@@ -339,7 +366,7 @@ fun MainScreen(repository: InvoiceRepository, onOpenAbout: () -> Unit, modifier:
                         item(key = "invoice_card") {
                             Card(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
                                 CardListGroup {
-                                    sortedInvoices.forEach { invoice ->
+                                    visibleInvoices.forEach { invoice ->
                                         item(key = invoice.id) {
                                             InvoiceRow(
                                                 invoice = invoice,
@@ -567,3 +594,6 @@ private fun InvoiceThumbnail(invoice: InvoiceInfo, modifier: Modifier = Modifier
         }
     }
 }
+
+private fun importDateKey(importedAt: Long): String =
+    Instant.ofEpochMilli(importedAt).atZone(ZoneId.systemDefault()).toLocalDate().toString()
