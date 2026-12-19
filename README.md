@@ -69,3 +69,20 @@ bash scripts/mirror-gitee.sh
 2. 校验 APK 的 SHA-256 与清单一致（不一致会自动等待重试，兼容 CDN 延迟）；
 3. 通过 Gitee OpenAPI 上传到 `dist` 分支：先传 APK，最后传 `update.json`；内容相同会自动跳过（可重复执行）；
 4. 也可用 `APK_FILE=... UPDATE_JSON_FILE=...` 指定本地文件，`--help` 查看全部环境变量。
+
+脚本只依赖 bash / curl / base64 / coreutils（grep、sed、tr、sha256sum、sha1sum、wc、mktemp），不需要 python3。
+
+### 在 MT 管理器里直接运行
+
+1. MT 管理器侧边栏 → 终端模拟器，首次按提示安装「终端扩展包」（提供 bash、curl、coreutils）。
+2. 把 `scripts/mirror-gitee.sh` 复制到手机（例如 `/sdcard/Download/mirror-gitee.sh`）。
+3. 在脚本同目录放一个 `mirror-gitee.env`（或者放 `~/.config/invoice-print-mirror.env`）：
+   ```
+   GITEE_TOKEN=你的Gitee私人令牌
+   GITEE_REPO=frozen520/invoice-print
+   ```
+4. 运行方式任选：
+   - MT 终端里输入：`bash /sdcard/Download/mirror-gitee.sh`
+   - 或在 MT 中长按脚本 → 属性/设置 → 执行环境选「扩展包环境」→ 执行。
+
+> 不要把写了 Gitee token 的脚本副本提交到公开仓库；仓库里的版本不包含 token。
