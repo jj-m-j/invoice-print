@@ -78,4 +78,8 @@
     <string name="update_custom_mirror_title">自定义镜像前缀</string>
     <string name="update_custom_mirror_summary">拼接在 GitHub 地址前的代理前缀，例如 https://your-proxy.example.com/</string>
     <string name="common_ok">确定</string>
+    <string name="privacy_title">隐私政策</string>
+    <string name="privacy_agree">同意并继续</string>
+    <string name="privacy_decline">不同意并退出</string>
+    <string name="privacy_content">欢迎使用「发票打印」。本应用是一款在本地处理发票的打印工具，我们非常重视你的隐私。\n\n1. 本应用不会上传、收集或分享你的发票文件及其中包含的个人信息。所有导入的发票 PDF 仅保存在本机应用私有目录中，供本应用生成 A4 排版和预览使用，卸载应用即会删除。\n\n2. 本应用不会修改、生成或向任何服务器发送发票内容，仅在你主动打印或导出时于本机生成排版后的 PDF。\n\n3. 本应用仅在检查更新时访问网络，用于从 GitHub Releases 及其镜像（如 Gitee、jsDelivr 或你自定义的镜像）获取版本信息和更新安装包；这些请求不包含任何发票数据或个人信息。\n\n4. 安装更新时，本应用会调起系统安装程序并申请「安装未知应用」权限，是否安装完全由你决定。\n\n5. 你可以在「关于」页面查看更新渠道与项目地址。如有疑问，可通过项目仓库联系我们。\n\n点击「同意并继续」即表示你已阅读并同意本隐私政策。</string>
 </resources>

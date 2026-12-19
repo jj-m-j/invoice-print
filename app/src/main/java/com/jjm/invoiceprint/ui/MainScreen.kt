@@ -1,5 +1,8 @@
 package com.jjm.invoiceprint.ui
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -36,12 +39,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.pm.PackageInfoCompat
 import com.jjm.invoiceprint.R
 import com.jjm.invoiceprint.data.InvoiceInfo
 import com.jjm.invoiceprint.data.InvoiceRepository
 import com.jjm.invoiceprint.data.RepositoryEvent
 import com.jjm.invoiceprint.pdf.PdfLayout
 import com.jjm.invoiceprint.print.PrintHelper
+import com.jjm.invoiceprint.update.UpdateChannel
+import com.jjm.invoiceprint.update.UpdateCheckResult
+import com.jjm.invoiceprint.update.UpdateInfo
+import com.jjm.invoiceprint.update.UpdateManager
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.Button
 import io.github.suqi8.coui.kmp.basic.ButtonDefaults
@@ -73,7 +81,10 @@ import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference
 import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.rememberCOUIFlingBehavior
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File as JavaFile
 import java.time.Instant
 import java.time.ZoneId
@@ -83,6 +94,13 @@ private const val THUMB_WIDTH_PX = 180
 private sealed interface ErrorState {
     data class PrintFailed(val pdfPath: String) : ErrorState
     data class ExportFailed(val detail: String) : ErrorState
+}
+
+private sealed interface AutoUpdateState {
+    data object Idle : AutoUpdateState
+    data class Available(val info: UpdateInfo) : AutoUpdateState
+    data class Downloading(val percent: Int) : AutoUpdateState
+    data class Failed(val download: Boolean) : AutoUpdateState
 }
 
 @OptIn(ExperimentalScrollBarApi::class)
@@ -118,6 +136,52 @@ fun MainScreen(repository: InvoiceRepository, onOpenAbout: () -> Unit, modifier:
     val a4Pages = PdfLayout.pageCount(selectedSlots)
     val allSelected = visibleInvoices.isNotEmpty() && visibleInvoices.all { it.id in selectedIds }
     val previewPages = remember(selectedInvoices) { buildPreviewPages(selectedInvoices) }
+
+    val updatePrefs = remember(context) { context.getSharedPreferences("updates", Context.MODE_PRIVATE) }
+    val packageInfo = remember(context) {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+    }
+    val appVersionName = packageInfo?.versionName?.takeIf { it.isNotBlank() } ?: "1.0.5"
+    val appVersionCode = packageInfo?.let { PackageInfoCompat.getLongVersionCode(it).toInt() } ?: 1
+    var autoUpdate by remember { mutableStateOf<AutoUpdateState>(AutoUpdateState.Idle) }
+    var autoUpdateJob by remember { mutableStateOf<Job?>(null) }
+    val cancelAutoUpdate: () -> Unit = {
+        autoUpdateJob?.cancel()
+        autoUpdateJob = null
+        UpdateManager.cancel()
+        autoUpdate = AutoUpdateState.Idle
+    }
+
+    // Cold start: silently check for a newer release; only prompt when one exists.
+    LaunchedEffect(Unit) {
+        val channel = UpdateChannel.fromId(updatePrefs.getString("channel", null))
+        val prefix = updatePrefs.getString("custom_prefix", "") ?: ""
+        when (val result = UpdateManager.checkForUpdate(appVersionCode, channel, prefix)) {
+            is UpdateCheckResult.Available -> autoUpdate = AutoUpdateState.Available(result.info)
+            else -> Unit
+        }
+    }
+
+    fun startAutoDownload(info: UpdateInfo) {
+        autoUpdate = AutoUpdateState.Downloading(0)
+        autoUpdateJob = scope.launch {
+            val channel = UpdateChannel.fromId(updatePrefs.getString("channel", null))
+            val prefix = updatePrefs.getString("custom_prefix", "") ?: ""
+            val result = UpdateManager.downloadApk(context, info, channel, prefix) { percent ->
+                withContext(Dispatchers.Main) {
+                    autoUpdate = AutoUpdateState.Downloading(percent)
+                }
+            }
+            result.onSuccess { file ->
+                autoUpdate = AutoUpdateState.Idle
+                if (!UpdateManager.installApk(context, file)) {
+                    snackbarHostState.showSnackbar(context.getString(R.string.update_install_failed))
+                }
+            }.onFailure {
+                autoUpdate = AutoUpdateState.Failed(download = true)
+            }
+        }
+    }
     val filterItems = buildList {
         add(context.getString(R.string.filter_all_dates, invoices.size))
         importDates.forEach { (date, count) ->
@@ -464,6 +528,65 @@ fun MainScreen(repository: InvoiceRepository, onOpenAbout: () -> Unit, modifier:
                     },
                 )
             }
+
+            val auto = autoUpdate
+            OverlayLoadingDialog(
+                show = auto is AutoUpdateState.Downloading,
+                title = stringResource(R.string.update_downloading_title),
+                text = if (auto is AutoUpdateState.Downloading) {
+                    stringResource(R.string.update_downloading_progress, auto.percent)
+                } else {
+                    ""
+                },
+                onDismissRequest = cancelAutoUpdate,
+                cancelAction = DialogButtonBarAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = cancelAutoUpdate,
+                ),
+            )
+            if (auto is AutoUpdateState.Available) {
+                OverlayDialog(
+                    show = true,
+                    title = stringResource(R.string.update_available_title, auto.info.versionName),
+                    summary = stringResource(R.string.update_available_summary, appVersionName),
+                    onDismissRequest = { autoUpdate = AutoUpdateState.Idle },
+                ) {
+                    DialogButtonBar(
+                        negative = DialogButtonBarAction(
+                            text = stringResource(R.string.cancel),
+                            onClick = { autoUpdate = AutoUpdateState.Idle },
+                        ),
+                        positive = DialogButtonBarAction(
+                            text = stringResource(R.string.update_download),
+                            recommended = true,
+                            onClick = { startAutoDownload(auto.info) },
+                        ),
+                    )
+                }
+            }
+            if (auto is AutoUpdateState.Failed) {
+                OverlayDialog(
+                    show = true,
+                    title = stringResource(R.string.update_download_failed_title),
+                    summary = stringResource(R.string.update_download_failed_summary),
+                    onDismissRequest = { autoUpdate = AutoUpdateState.Idle },
+                ) {
+                    DialogButtonBar(
+                        negative = DialogButtonBarAction(
+                            text = stringResource(R.string.close),
+                            onClick = { autoUpdate = AutoUpdateState.Idle },
+                        ),
+                        positive = DialogButtonBarAction(
+                            text = stringResource(R.string.update_open_release),
+                            recommended = true,
+                            onClick = {
+                                autoUpdate = AutoUpdateState.Idle
+                                openUrl(context, UpdateManager.RELEASE_PAGE_URL)
+                            },
+                        ),
+                    )
+                }
+            }
         }
     }
 }
@@ -597,3 +720,7 @@ private fun InvoiceThumbnail(invoice: InvoiceInfo, modifier: Modifier = Modifier
 
 private fun importDateKey(importedAt: Long): String =
     Instant.ofEpochMilli(importedAt).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+
+private fun openUrl(context: Context, url: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+}

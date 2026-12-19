@@ -78,4 +78,8 @@
     <string name="update_custom_mirror_title">Custom mirror prefix</string>
     <string name="update_custom_mirror_summary">Prefix added before GitHub URLs, e.g. https://your-proxy.example.com/</string>
     <string name="common_ok">OK</string>
+    <string name="privacy_title">Privacy Policy</string>
+    <string name="privacy_agree">Agree and continue</string>
+    <string name="privacy_decline">Decline and exit</string>
+    <string name="privacy_content">Welcome to Invoice Print. This app processes invoices locally and respects your privacy.\n\n1. We never upload, collect or share your invoice files or the personal information inside them. Imported invoice PDFs are stored only in this app\'s private storage on your device and are deleted when you uninstall the app.\n\n2. The app never modifies or generates invoice content; A4 sheets are only created on your device when you print or export.\n\n3. The app accesses the network only when checking for updates, fetching version information and the update APK from GitHub Releases and its mirrors (Gitee, jsDelivr or a custom mirror you configure). These requests contain no invoice data or personal information.\n\n4. Installing updates opens the system installer and may ask for the “Install unknown apps” permission; installing is always your choice.\n\n5. You can review the update channel and project URL on the About page.\n\nBy tapping “Agree and continue” you confirm that you have read and agreed to this Privacy Policy.</string>
 </resources>
