@@ -4,7 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.util.Base64
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -56,6 +59,16 @@ object UpdateManager {
     private const val USER_AGENT = "InvoicePrint-Android"
     const val RELEASE_PAGE_URL = "https://github.com/$REPO/releases/tag/latest-build"
     const val DEFAULT_CUSTOM_PREFIX = "https://your-proxy.example.com/"
+
+    @Volatile
+    private var activeConnection: HttpURLConnection? = null
+
+    /** Aborts the in-flight manifest / APK request (used when the user cancels). */
+    fun cancel() {
+        val connection = activeConnection
+        activeConnection = null
+        runCatching { connection?.disconnect() }
+    }
 
     /** DER-encoded ECDSA P-256 public key of the update manifest signing key. */
     private const val UPDATE_PUBLIC_KEY_B64 =
@@ -132,7 +145,14 @@ object UpdateManager {
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         var anySucceeded = false
         for (url in manifestUrls(channel, customPrefix)) {
-            val info = runCatching { fetchManifest(url) }.getOrNull() ?: continue
+            currentCoroutineContext().ensureActive()
+            val info = try {
+                fetchManifest(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            } ?: continue
             anySucceeded = true
             if (info.versionCode > currentVersionCode) return@withContext UpdateCheckResult.Available(info)
         }
@@ -178,6 +198,7 @@ object UpdateManager {
         val sources = apkUrls(channel, info, customPrefix)
         var lastError: Throwable? = null
         for (source in sources) {
+            currentCoroutineContext().ensureActive()
             val temp = File(dir, "download.tmp")
             try {
                 val connection = open(source, connectTimeoutMs = 6000, readTimeoutMs = 15000)
@@ -202,7 +223,9 @@ object UpdateManager {
                         }
                     }
                 }
+                if (activeConnection === connection) activeConnection = null
                 connection.disconnect()
+                currentCoroutineContext().ensureActive()
                 if (info.sha256.isNotBlank() && !sha256(temp).equals(info.sha256, ignoreCase = true)) {
                     temp.delete()
                     lastError = IllegalStateException("Checksum mismatch")
@@ -222,6 +245,7 @@ object UpdateManager {
                 return@withContext Result.success(target)
             } catch (t: Throwable) {
                 runCatching { temp.delete() }
+                if (t is CancellationException) throw t
                 lastError = t
             }
         }
@@ -249,6 +273,7 @@ object UpdateManager {
             val bytes = connection.inputStream.use { it.readBytes() }
             if (bytes.size > 256 * 1024) null else String(bytes, Charsets.UTF_8)
         } finally {
+            if (activeConnection === connection) activeConnection = null
             connection.disconnect()
         }
     }.getOrNull()
@@ -278,6 +303,7 @@ object UpdateManager {
                 connection.disconnect()
                 throw IllegalStateException("HTTP $code")
             }
+            activeConnection = connection
             return connection
         }
     }

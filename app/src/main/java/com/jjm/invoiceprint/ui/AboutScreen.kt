@@ -54,6 +54,7 @@ import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.rememberCOUIFlingBehavior
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -112,6 +113,13 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var updateState by rememberSaveable(stateSaver = UpdateUiStateSaver) {
         mutableStateOf<UpdateUiState>(UpdateUiState.Idle)
     }
+    var updateJob by remember { mutableStateOf<Job?>(null) }
+    val cancelUpdate: () -> Unit = {
+        updateJob?.cancel()
+        updateJob = null
+        UpdateManager.cancel()
+        updateState = UpdateUiState.Idle
+    }
 
     val prefs = remember(context) { context.getSharedPreferences("updates", Context.MODE_PRIVATE) }
     var channelId by remember { mutableStateOf(prefs.getString("channel", UpdateChannel.AUTO.id) ?: UpdateChannel.AUTO.id) }
@@ -134,7 +142,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val startCheck: () -> Unit = {
         if (updateState !is UpdateUiState.Checking && updateState !is UpdateUiState.Downloading) {
             updateState = UpdateUiState.Checking
-            scope.launch {
+            updateJob = scope.launch {
                 when (val result = UpdateManager.checkForUpdate(versionCode, channel, customPrefix)) {
                     is UpdateCheckResult.Available -> updateState = UpdateUiState.Available(result.info)
                     is UpdateCheckResult.UpToDate -> {
@@ -149,7 +157,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     fun startDownload(info: UpdateInfo) {
         updateState = UpdateUiState.Downloading(0)
-        scope.launch {
+        updateJob = scope.launch {
             val result = UpdateManager.downloadApk(context, info, channel, customPrefix) { percent ->
                 withContext(Dispatchers.Main) {
                     updateState = UpdateUiState.Downloading(percent)
@@ -303,6 +311,11 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 } else {
                     stringResource(R.string.update_checking)
                 },
+                onDismissRequest = cancelUpdate,
+                cancelAction = DialogButtonBarAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = cancelUpdate,
+                ),
             )
 
             if (state is UpdateUiState.Available) {
