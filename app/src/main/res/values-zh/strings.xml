@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">发票打印</string>
+    <string name="action_import">导入</string>
+    <string name="import_invoices">选择发票文件</string>
+    <string name="empty_title">还没有发票</string>
+    <string name="empty_subtitle">在微信中打开发票 PDF，点「用其他应用打开」并选择「发票打印」；也可以在这里直接选择 PDF 文件导入。</string>
+    <string name="summary_title">概览</string>
+    <string name="summary_selected">已选 %1$d 张，共 %2$d 张</string>
+    <string name="summary_pages">共 %1$d 页 A4，每页 2 张</string>
+    <string name="action_select_all">全选</string>
+    <string name="action_deselect_all">取消全选</string>
+    <string name="action_clear_all">清空列表</string>
+    <string name="preview_title">排版预览</string>
+    <string name="preview_page_indicator">第 %1$d / %2$d 页</string>
+    <string name="preview_empty">未选择发票</string>
+    <string name="preview_empty_summary">勾选发票后可预览 A4 排版效果</string>
+    <string name="invoice_list_title">发票列表</string>
+    <string name="invoice_number_title">发票 %1$s</string>
+    <string name="invoice_number_short">发票号码 %1$s</string>
+    <string name="amount_format">¥%1$s</string>
+    <string name="page_count_short">%1$d 页</string>
+    <string name="delete">删除</string>
+    <string name="print_action">打印（%1$d 页）</string>
+    <string name="export_pdf">导出 PDF</string>
+    <string name="working_generating">正在生成…</string>
+    <string name="importing_title">正在导入发票</string>
+    <string name="importing_progress">正在处理 %1$d / %2$d</string>
+    <string name="import_result_snackbar">已导入 %1$d 张发票</string>
+    <string name="import_result_with_duplicates">已导入 %1$d 张发票，跳过 %2$d 张重复</string>
+    <string name="import_result_with_failed">已导入 %1$d 张，跳过 %2$d 张重复，%3$d 个文件无法导入</string>
+    <string name="import_duplicates_only">这 %1$d 张发票已经导入过了</string>
+    <string name="import_failed_only">%1$d 个文件无法作为发票导入</string>
+    <string name="clear_dialog_title">清空发票列表？</string>
+    <string name="clear_dialog_summary">将从本应用移除 %1$d 张发票，不会删除原文件。</string>
+    <string name="clear">清空</string>
+    <string name="cancel">取消</string>
+    <string name="close">关闭</string>
+    <string name="print_failed_title">无法调起打印</string>
+    <string name="print_failed_summary">系统打印服务未能打开。可以打开已生成的 PDF，用其他应用打印。</string>
+    <string name="open_pdf">打开 PDF</string>
+    <string name="export_failed_title">导出失败</string>
+    <string name="export_failed_summary">无法保存 PDF：%1$s</string>
+    <string name="export_success">PDF 已保存</string>
+    <string name="export_file_name">发票_A4排版_%1$d页.pdf</string>
+    <string name="print_job_name">发票打印</string>
+</resources>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Invoice Print</string>
+    <string name="action_import">Import</string>
+    <string name="import_invoices">Choose invoice PDFs</string>
+    <string name="empty_title">No invoices yet</string>
+    <string name="empty_subtitle">In WeChat, open an invoice PDF, tap “Open with” and choose Invoice Print. You can also pick PDF files here.</string>
+    <string name="summary_title">Overview</string>
+    <string name="summary_selected">Selected %1$d of %2$d invoices</string>
+    <string name="summary_pages">%1$d A4 page(s), 2 invoices per page</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_deselect_all">Deselect all</string>
+    <string name="action_clear_all">Clear list</string>
+    <string name="preview_title">Layout preview</string>
+    <string name="preview_page_indicator">Page %1$d of %2$d</string>
+    <string name="preview_empty">Nothing selected</string>
+    <string name="preview_empty_summary">Select invoices to preview the A4 layout</string>
+    <string name="invoice_list_title">Invoices</string>
+    <string name="invoice_number_title">Invoice %1$s</string>
+    <string name="invoice_number_short">No. %1$s</string>
+    <string name="amount_format">¥%1$s</string>
+    <string name="page_count_short">%1$d pages</string>
+    <string name="delete">Delete</string>
+    <string name="print_action">Print · %1$d pages</string>
+    <string name="export_pdf">Export PDF</string>
+    <string name="working_generating">Generating…</string>
+    <string name="importing_title">Importing invoices</string>
+    <string name="importing_progress">Processing %1$d of %2$d</string>
+    <string name="import_result_snackbar">Imported %1$d invoice(s)</string>
+    <string name="import_result_with_duplicates">Imported %1$d invoice(s), skipped %2$d duplicate(s)</string>
+    <string name="import_result_with_failed">Imported %1$d, skipped %2$d duplicate(s), %3$d failed</string>
+    <string name="import_duplicates_only">All %1$d invoice(s) are already imported</string>
+    <string name="import_failed_only">%1$d file(s) could not be imported</string>
+    <string name="clear_dialog_title">Clear the invoice list?</string>
+    <string name="clear_dialog_summary">The %1$d invoice(s) will be removed from this app. Original files are not affected.</string>
+    <string name="clear">Clear</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="print_failed_title">Could not start printing</string>
+    <string name="print_failed_summary">The system print service could not be opened. You can open the generated PDF and print it from another app.</string>
+    <string name="open_pdf">Open PDF</string>
+    <string name="export_failed_title">Export failed</string>
+    <string name="export_failed_summary">Could not save the PDF: %1$s</string>
+    <string name="export_success">PDF saved</string>
+    <string name="export_file_name">invoices_A4_%1$d.pdf</string>
+    <string name="print_job_name">Invoice print</string>
+</resources>
