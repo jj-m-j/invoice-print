@@ -4,6 +4,20 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// CI provides these through GitHub Actions secrets (see .github/workflows/build.yml).
+// Without them the release build falls back to the debug key.
+val signingKeystoreFile = (System.getenv("SIGNING_KEYSTORE_PATH")
+    ?.takeIf { it.isNotBlank() }
+    ?.let { rootProject.file(it) }
+    ?: rootProject.file("signing.jks").takeIf { it.exists() })
+val signingStorePassword = System.getenv("SIGNING_STORE_PASSWORD")
+val signingKeyAlias = System.getenv("SIGNING_KEY_ALIAS")
+val signingKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+val hasSigningConfig = signingKeystoreFile != null &&
+    !signingStorePassword.isNullOrEmpty() &&
+    !signingKeyAlias.isNullOrEmpty() &&
+    !signingKeyPassword.isNullOrEmpty()
+
 android {
     namespace = "com.jjm.invoiceprint"
     compileSdk {
@@ -17,8 +31,22 @@ android {
         applicationId = "com.jjm.invoiceprint"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
+    }
+
+    signingConfigs {
+        if (hasSigningConfig) {
+            create("release") {
+                storeFile = signingKeystoreFile
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
     }
 
     buildTypes {
@@ -27,8 +55,11 @@ android {
             optimization {
                 enable = true
             }
-            // Signed with the debug key so the APK can be installed directly.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+        debug {
+            // Same key as release, so debug and release APKs can be installed over each other.
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 

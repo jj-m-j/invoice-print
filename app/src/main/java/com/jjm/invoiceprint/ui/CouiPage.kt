@@ -1,3 +1,6 @@
+// Copyright 2025, compose-coui-ui contributors
+// SPDX-License-Identifier: Apache-2.0
+// Derived from COUI (https://github.com/suqi8/coui) reference scaffold; package renamed.
 @file:OptIn(ExperimentalScrollBarApi::class)
 
 package com.jjm.invoiceprint.ui

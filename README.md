@@ -39,3 +39,9 @@ GitHub Actions 会自动执行单元测试并构建 Debug / Release APK（`.gith
 | `print/PrintHelper.kt` | 调起系统打印 / 打开已生成的 PDF |
 
 依赖：COUI 2.3.0（Maven Central）、pdfbox-android 2.0.27.0、Compose Multiplatform 1.11.1、Kotlin 2.4.10、AGP 9.3.1。
+
+## 许可证
+
+- 本项目代码：[MIT](LICENSE)
+- 第三方组件（COUI、PdfBox-Android、Compose/AndroidX 等，均为 Apache-2.0）：见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 `licenses/Apache-2.0.txt`
+- 签名：GitHub Actions 通过仓库 Secrets（`SIGNING_KEYSTORE_BASE64`、`SIGNING_STORE_PASSWORD`、`SIGNING_KEY_ALIAS`、`SIGNING_KEY_PASSWORD`）注入同一份签名证书，Debug 与 Release 共用该签名。
